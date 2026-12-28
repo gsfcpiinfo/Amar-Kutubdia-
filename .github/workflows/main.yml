@@ -9,21 +9,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Unzip and build
+      - name: Unzip and find project
         run: |
-          unzip -q -o ./*.zip -d app
-          cd app
-          bun install
-          bun run build
+          shopt -s nullglob
+          zips=(*.zip)
+          [ ${#zips[@]} -eq 1 ] || { echo "::error::Repo-te thik ekta zip thakte hobe. Ache: ${#zips[@]}"; exit 1; }
+          unzip -q -o "${zips[0]}" -d src_zip
+          PKG=$(find src_zip -name package.json -not -path '*/node_modules/*' | awk '{print length, $0}' | sort -n | head -n1 | cut -d' ' -f2-)
+          if [ -z "$PKG" ]; then
+            unzip -l "${zips[0]}" | head -n 30
+            echo "::error::Zip-er bhitore package.json nei. Vul zip upload hoyeche."
+            exit 1
+          fi
+          APP=$(dirname "$PKG")
+          [ -f "$APP/php-backend/api/extra.php" ] || { echo "::error::Eta purono zip. amar-kutubdia-v3.zip upload korun."; exit 1; }
+          echo "APP=$APP" >> "$GITHUB_ENV"
+      - name: Install
+        run: cd "$APP" && bun install
+      - name: Build
+        run: cd "$APP" && bun run build
       - name: Prepare cPanel folder
         run: |
           mkdir -p out/site out/database
-          cp -a app/dist/. out/site/
-          cp -a app/php-backend/. out/site/
+          cp -a "$APP/dist/." out/site/
+          cp -a "$APP/php-backend/." out/site/
           mv out/site/database.sql out/database/
           rm -rf out/site/migrations out/site/README.md
       - uses: actions/upload-artifact@v4
         with:
-          name: 
+          name: kutubdia-website
           path: out
           include-hidden-files: true
