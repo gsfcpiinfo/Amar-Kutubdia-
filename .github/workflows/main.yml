@@ -1,0 +1,29 @@
+name: Build website
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unzip and build
+        run: |
+          unzip -q -o ./*.zip -d app
+          cd app
+          bun install
+          bun run build
+      - name: Prepare cPanel folder
+        run: |
+          mkdir -p out/site out/database
+          cp -a app/dist/. out/site/
+          cp -a app/php-backend/. out/site/
+          mv out/site/database.sql out/database/
+          rm -rf out/site/migrations out/site/README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 
+          path: out
+          include-hidden-files: true
